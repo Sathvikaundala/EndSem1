@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Courses — Drag & Drop Reorder</title>
+  <style>
+    :root{font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+    body{max-width:900px;margin:40px auto;padding:20px}
+    h1{font-size:1.4rem;margin-bottom:8px}
+    .card{border:1px solid #e3e3e3;border-radius:10px;padding:16px;box-shadow:0 6px 18px rgba(0,0,0,0.03)}
+    ul.course-list{list-style:none;padding:0;margin:0}
+    li.course{display:flex;align-items:center;gap:12px;padding:10px;border-radius:8px;margin-bottom:8px;border:1px dashed transparent;background:#fff;cursor:grab}
+    li.course.dragging{opacity:0.6;transform:scale(0.99);cursor:grabbing}
+    li.course.over{border-color:#007bff;background:#f0f8ff}
+    .handle{width:26px;height:26px;border-radius:6px;background:#f4f4f4;display:inline-grid;place-items:center;font-weight:700;color:#555}
+    .meta{flex:1}
+    .controls{display:flex;gap:8px}
+    button{background:#007bff;color:#fff;border:0;padding:6px 10px;border-radius:6px;cursor:pointer}
+    button.secondary{background:#6c757d}
+    .out{margin-top:14px}
+    textarea{width:100%;height:90px;padding:8px;border-radius:6px;border:1px solid #ddd}
+    .hint{font-size:0.9rem;color:#555;margin-bottom:10px}
+    @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  </style>
+</head>
+<body>
+  <h1>Courses — Drag & Drop Reorder</h1>
+  <div class="card">
+    <p class="hint">Drag the items (or use the move buttons) to reorder courses. The updated order is shown below and can be copied.</p>
+
+    <ul id="courseList" class="course-list" aria-label="List of courses">
+      <li class="course" draggable="true" data-id="c1"><span class="handle">☰</span><div class="meta"><strong>Data Structures</strong><div style="font-size:0.85rem;color:#666">CS210 — 3 credits</div></div><div class="controls"><button class="secondary btn-up">▲</button><button class="secondary btn-down">▼</button></div></li>
+      <li class="course" draggable="true" data-id="c2"><span class="handle">☰</span><div class="meta"><strong>Operating Systems</strong><div style="font-size:0.85rem;color:#666">CS320 — 4 credits</div></div><div class="controls"><button class="secondary btn-up">▲</button><button class="secondary btn-down">▼</button></div></li>
+      <li class="course" draggable="true" data-id="c3"><span class="handle">☰</span><div class="meta"><strong>Database Systems</strong><div style="font-size:0.85rem;color:#666">CS340 — 3 credits</div></div><div class="controls"><button class="secondary btn-up">▲</button><button class="secondary btn-down">▼</button></div></li>
+      <li class="course" draggable="true" data-id="c4"><span class="handle">☰</span><div class="meta"><strong>Computer Networks</strong><div style="font-size:0.85rem;color:#666">CS350 — 3 credits</div></div><div class="controls"><button class="secondary btn-up">▲</button><button class="secondary btn-down">▼</button></div></li>
+      <li class="course" draggable="true" data-id="c5"><span class="handle">☰</span><div class="meta"><strong>Machine Learning</strong><div style="font-size:0.85rem;color:#666">CS460 — 4 credits</div></div><div class="controls"><button class="secondary btn-up">▲</button><button class="secondary btn-down">▼</button></div></li>
+    </ul>
+
+    <div class="out">
+      <button id="showOrder">Show Updated Order</button>
+      <button id="copyOrder">Copy Order</button>
+      <div style="margin-top:8px">
+        <label for="orderOutput" style="font-weight:600">Updated order (JSON):</label>
+        <textarea id="orderOutput" readonly></textarea>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const list = document.getElementById('courseList');
+      let dragged = null;
+
+      function updateOutput(){
+        const arr = Array.from(list.children).map(li=>({id:li.dataset.id,title: li.querySelector('.meta strong').textContent}));
+        document.getElementById('orderOutput').value = JSON.stringify(arr, null, 2);
+      }
+      list.addEventListener('dragstart', e => {
+        const li = e.target.closest('li');
+        if(!li) return;
+        dragged = li;
+        li.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', li.dataset.id);
+      });
+
+      list.addEventListener('dragend', e => {
+        if(dragged) dragged.classList.remove('dragging');
+        dragged = null;
+        Array.from(list.children).forEach(it=>it.classList.remove('over'));
+        updateOutput();
+      });
+
+      list.addEventListener('dragover', e=>{
+        e.preventDefault(); // allow drop
+        const li = e.target.closest('li');
+        if(!li || li === dragged) return;
+        const rect = li.getBoundingClientRect();
+        const offset = e.clientY - rect.top;
+        const shouldInsertBefore = offset < rect.height/2;
+        list.querySelectorAll('li').forEach(it=>it.classList.remove('over'));
+        li.classList.add('over');
+
+        if(shouldInsertBefore){
+          list.insertBefore(dragged, li);
+        } else {
+          list.insertBefore(dragged, li.nextSibling);
+        }
+      });
+
+      list.addEventListener('drop', e=>{
+        e.preventDefault();
+        Array.from(list.children).forEach(it=>it.classList.remove('over'));
+        updateOutput();
+      });
+     list.addEventListener('click', e=>{
+        const btn = e.target.closest('button');
+        if(!btn) return;
+        const li = e.target.closest('li');
+        if(!li) return;
+        if(btn.classList.contains('btn-up')){
+          const prev = li.previousElementSibling;
+          if(prev) list.insertBefore(li, prev);
+        } else if(btn.classList.contains('btn-down')){
+          const next = li.nextElementSibling;
+          if(next) list.insertBefore(next, li);
+        }
+        updateOutput();
+      });
+
+      document.getElementById('showOrder').addEventListener('click', updateOutput);
+      document.getElementById('copyOrder').addEventListener('click', async ()=>{
+        updateOutput();
+        const txt = document.getElementById('orderOutput').value;
+        try{
+          await navigator.clipboard.writeText(txt);
+          alert('Order copied to clipboard');
+        }catch(err){
+          // fallback
+          document.getElementById('orderOutput').select();
+          document.execCommand('copy');
+          alert('Order copied (fallback)');
+        }
+      });
+
+      updateOutput();
+
+      list.addEventListener('keydown', e=>{
+        const li = e.target.closest('li');
+        if(!li) return;
+        if(e.key === 'ArrowUp'){
+          const prev = li.previousElementSibling;
+          if(prev){ list.insertBefore(li, prev); updateOutput(); }
+          e.preventDefault();
+        } else if(e.key === 'ArrowDown'){
+          const next = li.nextElementSibling;
+          if(next){ list.insertBefore(next, li); updateOutput(); }
+          e.preventDefault();
+        }
+      });
+
+      Array.from(list.children).forEach(li=>li.setAttribute('tabindex', '0'));
+
+    })();
+  </script>
+</body>
+</html>
